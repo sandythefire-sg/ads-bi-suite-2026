@@ -1,0 +1,29 @@
+{
+  "trdpty_load_reports": {
+    "type": "knot",
+    "next": [
+      {
+        "taskId": "trdpty_sql_template",
+        "appendedParameters": {
+          "destinationTable": "trdpty_scoreboard",
+          "sqlSyntax": "SELECT * FROM ${datasetId}.trdpty_scoreboard_input"
+        }
+      }
+    ]
+  },
+  "trdpty_sql_template": {
+    "type": "query",
+    "source": {
+      "sql": "${sqlSyntax}",
+      "external": true
+    },
+    "destination": {
+      "table": {
+        "projectId": "${projectId}",
+        "datasetId": "${datasetId}",
+        "tableId": "${destinationTable}$${partitionDay}"
+      },
+      "writeDisposition": "WRITE_TRUNCATE"
+    }
+  }
+}

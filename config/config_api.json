@@ -1,0 +1,88 @@
+{
+  "PB": {
+    "lego": {
+      "qps": 1,
+      "topic": "#PROJECT_NAMESPACE#-monitor",
+      "message": {
+        "customerId": "${customerId}",
+        "loginCustomerId": "${loginCustomerId}",
+        "developerToken": "${developerToken}",
+        "partitionDay": "${partitionDay}",
+        "fromDate": "${fromDate}"
+      },
+      "attributes": {
+        "taskId": "${taskId}",
+        "multipleTag": "${multipleTag}"
+      }
+    },
+    "mcc": {
+      "qps": 5,
+      "topic": "#PROJECT_NAMESPACE#-monitor",
+      "message": {
+        "timezone": "${timezone}",
+        "partitionDay": "${partitionDay}",
+        "fromDate": "${fromDate}",
+        "datasetId": "${datasetId}",
+        "mccCid": "${mccCid}",
+        "developerToken": "${developerToken}"
+      },
+      "attributes": {
+        "taskId": "${taskId}",
+        "multipleTag": "${multipleTag}"
+      }
+    },
+    "account": {
+      "qps": 20,
+      "numberOfThreads": 10,
+      "topic": "#PROJECT_NAMESPACE#-monitor",
+      "message": {
+        "customerId": "${customer_client.id}",
+        "loginCustomerId": "${mccCid}",
+        "developerToken": "${developerToken}",
+        "partitionDay": "${partitionDay}",
+        "fromDate": "${fromDate}"
+      },
+      "attributes": {
+        "taskId": "${taskId}",
+        "multipleTag": "${multipleTag}"
+      }
+    },
+    "adh": {
+      "qps": 1,
+      "topic": "#PROJECT_NAMESPACE#-monitor",
+      "message": {
+        "adhDatasetId": "${adhDatasetId}",
+        "endDate": "${endDate}",
+        "dateRangeInDays": "${dateRangeInDays}",
+        "adhCustomerId": "${adhCustomerId}",
+        "analysisName":"${analysisName}",
+        "version":"${version}",
+        "customerId":"${customerId}",
+        "campaignId":"${campaignId}",
+        "conversionId": "${conversionId}",
+        "ytCampaignId": "${ytCampaignId}",
+        "ytCustomerId": "${ytCustomerId}",
+        "mediaPlanId": "${mediaPlanId}",
+        "partitionDay": "${partitionDay}"
+      },
+      "attributes": {
+        "taskId": "${taskId}",
+        "multipleTag": "${multipleTag}"
+      }
+    },
+    "youtubeChannel": {
+      "qps": 20,
+      "numberOfThreads": 10,
+      "topic": "#PROJECT_NAMESPACE#-monitor",
+      "message": {
+        "partitionDay": "${partitionDay}",
+        "channelId": "${channelId}",
+        "batchId": "${batchId}"
+      },
+      "attributes": {
+        "taskId": "${taskId}",
+        "multipleTag": "${multipleTag}"
+      }
+    }
+  }
+}

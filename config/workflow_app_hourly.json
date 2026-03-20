@@ -1,0 +1,110 @@
+{
+  "lego_start_hourly": {
+    "type": "query",
+    "ancestor": "query_active_account",
+    "next": [
+      {
+        "taskId": "export_active_account",
+        "appendedParameters": {
+          "afterExportTask": "get_reports_hourly"
+        }
+      }
+    ]
+  },
+  "get_reports_hourly": {
+    "type": "multiple",
+    "ancestor": "get_reports",
+    "destination": {
+      "taskId": "download_reports_hourly"
+    },
+    "next": "load_reports_hourly"
+  },
+  "download_reports_hourly": {
+    "type": "knot",
+    "embedded": {
+      "dueTime": 40,
+      "tasks": [
+        "base_campaign_ads_approval",
+        "app_disapprovals_ad_group_ad_asset_view"
+      ]
+    },
+    "errorOptions": {
+      "ignoreError": true
+    }
+  },
+  "load_reports_hourly": {
+    "type": "knot",
+    "appendedParameters": {
+      "customerId": "0000000000",
+      "loginCustomerId": "0000000000"
+    },
+    "embedded": {
+      "tasks": [
+        {
+          "taskId": "load_report",
+          "appendedParameters": {
+            "targetTable": "base_campaign_ads_approval"
+          }
+        },
+        {
+          "taskId": "load_report",
+          "appendedParameters": {
+            "targetTable": "app_disapprovals_ad_group_ad_asset_view"
+          }
+        }
+      ]
+    },
+    "next": "trigger_snd_query_hourly"
+  },
+  "trigger_snd_query_hourly": {
+    "type": "knot",
+    "next": "trigger_trd_query_hourly"
+  },
+  "trigger_trd_query_hourly": {
+    "type": "knot",
+    "appendedParameters": {
+      "markTaskId": "mark_label"
+    },
+    "embedded": {
+      "tasks": [
+        {
+          "taskId": "query_general",
+          "appendedParameters": {
+            "queryName": "app_trd_ads_disapproval_all",
+            "tableId": "app_trd_ads_disapproval_all"
+          }
+        },
+        {
+          "taskId": "query_general",
+          "appendedParameters": {
+            "queryName": "app_trd_ads_disapproval_latest",
+            "tableId": "app_trd_ads_disapproval_latest"
+          }
+        }
+      ]
+    },
+    "next": "trigger_fourth_query_hourly"
+  },
+  "trigger_fourth_query_hourly": {
+    "type": "knot",
+    "appendedParameters": {
+      "labelSourceTable": "base_snd_account_label"
+    },
+    "embedded": {
+      "tasks": [
+        {
+          "taskId": "${markTaskId}",
+          "appendedParameters": {
+            "queryName": "app_trd_ads_disapproval_all"
+          }
+        },
+        {
+          "taskId": "${markTaskId}",
+          "appendedParameters": {
+            "queryName": "app_trd_ads_disapproval_latest"
+          }
+        }
+      ]
+    }
+  }
+}

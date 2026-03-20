@@ -1,0 +1,333 @@
+{
+  "lego_start": {
+    "type": "query",
+    "source": {
+      "sql": "SELECT * FROM `${configDatasetId}.fx_rate_raw`",
+      "external": true
+    },
+    "destination": {
+      "table": {
+        "projectId": "${projectId}",
+        "datasetId": "${datasetId}",
+        "tableId": "fx_rate$${partitionDay}"
+      },
+      "writeDisposition": "WRITE_TRUNCATE"
+    },
+    "next": "trigger_multi_mcc_pipeline"
+  },
+  "trigger_multi_mcc_pipeline": {
+    "type": "multiple",
+    "source": {
+      "csv": {
+        "header": "mccCid",
+        "records": "${mccCids}"
+      }
+    },
+    "multiple": {
+      "dueTime": "240"
+    },
+    "destination": {
+      "taskId": "download_mcc_reports_and_child_accounts",
+      "target": "pubsub",
+      "qps": 1,
+      "message": {
+        "projectId": "${projectId}",
+        "namespace": "${namespace}",
+        "locationId": "${locationId}",
+        "datasetId": "${datasetId}",
+        "reportBucket": "${reportBucket}",
+        "timezone": "${timezone}",
+        "partitionDay": "${partitionDay}",
+        "fromDate": "${fromDate}",
+        "developerToken": "${developerToken}",
+        "mccCid": "${mccCid}"
+      }
+    },
+    "errorOptions": {
+      "ignoreError": true
+    },
+    "next": "query_active_account"
+  },
+  "download_mcc_reports_and_child_accounts": {
+    "type": "knot",
+    "appendedParameters": {
+      "customerId": "${mccCid}",
+      "loginCustomerId": "${mccCid}"
+    },
+    "embedded": {
+      "tasks": ["download_mcc_reports_impl", "get_child_accounts"]
+    },
+    "errorOptions": {
+      "ignoreError": true
+    },
+    "next": "load_account_performance"
+  },
+  "get_child_accounts": {
+    "type": "report",
+    "ancestor": "google_ads_report",
+    "source": {
+      "config": {
+        "reportQuery": {
+          "entity": "customer_client",
+          "attributes": ["customer_client.id"],
+          "constraints": {
+            "customer_client.manager": "FALSE",
+            "customer_client.status": "ENABLED"
+          }
+        }
+      }
+    },
+    "destination": {
+      "name": "reports/${partitionDay}/cid_list/${mccCid}.ndjson"
+    },
+    "next": "get_all_account_performance"
+  },
+  "get_all_account_performance": {
+    "type": "multiple",
+    "source": {
+      "file": {
+        "bucket": "${reportFile.bucket}",
+        "name": "${reportFile.name}"
+      }
+    },
+    "multiple": {
+      "dueTime": "180"
+    },
+    "destination": {
+      "taskId": "base_account_performance",
+      "target": "gcs",
+      "http": {
+        "config": {
+          "message": {
+            "projectId": "${projectId}",
+            "reportBucket": "${reportBucket}",
+            "customerId": "${customer_client.id}",
+            "loginCustomerId": "${mccCid}",
+            "fromDate": "${fromDate}",
+            "developerToken": "${developerToken}",
+            "partitionDay": "${partitionDay}"
+          },
+          "numberOfThreads": "2",
+          "qps": "10"
+        }
+      }
+    },
+    "errorOptions": {
+      "ignoreError": true
+    }
+  },
+  "load_account_performance": {
+    "type": "knot",
+    "embedded": {
+      "tasks": [
+        {
+          "taskId": "load_mcc_report",
+          "appendedParameters": {
+            "targetTable": "base_account_performance"
+          }
+        }
+      ]
+    }
+  },
+  "query_active_account": {
+    "type": "query",
+    "ancestor": "query_general",
+    "source": {
+      "file": {
+        "name": "sql/workflow_active_account.sql"
+      }
+    },
+    "destination": {
+      "table": {
+        "tableId": "active_account$${partitionDay}"
+      }
+    },
+    "next": [
+      {
+        "taskId": "export_active_account",
+        "appendedParameters": {
+          "afterExportTask": "get_reports"
+        }
+      }
+    ]
+  },
+  "export_active_account": {
+    "type": "export",
+    "source": {
+      "projectId": "${destinationTable.projectId}",
+      "datasetId": "${destinationTable.datasetId}",
+      "tableId": "${destinationTable.tableId}"
+    },
+    "destination": {
+      "bucket": "${reportBucket}",
+      "name": "reports/${partitionDay}/active_cids.ndjson"
+    },
+    "options": {
+      "printHeader": false,
+      "allowMultiple": false,
+      "destinationFormat": "NEWLINE_DELIMITED_JSON"
+    },
+    "next": "${afterExportTask}"
+  },
+  "get_reports": {
+    "type": "multiple",
+    "source": {
+      "file": {
+        "bucket": "${destination.bucket}",
+        "name": "${destination.name}"
+      }
+    },
+    "destination": {
+      "taskId": "download_reports_impl",
+      "target": "gcs",
+      "http": {
+        "config": {
+          "message": {
+            "projectId": "${projectId}",
+            "reportBucket": "${reportBucket}",
+            "customerId": "${customerId}",
+            "loginCustomerId": "${loginCustomerId}",
+            "fromDate": "${fromDate}",
+            "developerToken": "${developerToken}",
+            "partitionDay": "${partitionDay}"
+          },
+          "qps": "1"
+        }
+      }
+    },
+    "errorOptions": {
+      "ignoreError": true
+    },
+    "next": "load_reports"
+  },
+  "load_reports": {
+    "type": "knot",
+    "appendedParameters": {
+      "customerId": "0000000000",
+      "loginCustomerId": "0000000000"
+    },
+    "embedded": {
+      "tasks": ["load_reports_impl"]
+    },
+    "next": "trigger_snd_query_impl"
+  },
+  "load_report": {
+    "type": "load",
+    "ancestor": "load_task_default",
+    "source": {
+      "file": {
+        "name": "reports/${partitionDay}/reports_${targetTable}/*"
+      }
+    },
+    "destination": {
+      "table": {
+        "tableId": "report_${targetTable}$${partitionDay}"
+      }
+    }
+  },
+  "load_mcc_report": {
+    "type": "load",
+    "ancestor": "load_task_default",
+    "source": {
+      "file": {
+        "name": "reports/${partitionDay}/reports_${targetTable}/${mccCid}/*"
+      }
+    },
+    "destination": {
+      "table": {
+        "tableId": "report_${targetTable}_${mccCid}$${partitionDay}"
+      }
+    }
+  },
+  "query_general": {
+    "type": "query",
+    "source": {
+      "file": {
+        "projectId": "${projectId}",
+        "bucket": "${configBucket}",
+        "name": "sql/${queryName}.sql"
+      }
+    },
+    "destination": {
+      "table": {
+        "projectId": "${projectId}",
+        "datasetId": "${datasetId}",
+        "tableId": "${tableId}"
+      },
+      "writeDisposition": "WRITE_TRUNCATE"
+    }
+  },
+  "mark_label": {
+    "type": "query",
+    "ancestor": "query_general",
+    "source": {
+      "file": {
+        "name": "sql/make_label.sql"
+      }
+    },
+    "destination": {
+      "table": {
+        "tableId": "${queryName}_with_label"
+      }
+    }
+  },
+  "mark_email": {
+    "type": "query",
+    "ancestor": "query_general",
+    "source": {
+      "file": {
+        "name": "sql/make_email.sql"
+      }
+    },
+    "destination": {
+      "table": {
+        "tableId": "${queryName}_with_label_and_email"
+      }
+    }
+  },
+  "load_task_default": {
+    "type": "load",
+    "source": {
+      "file": {
+        "bucket": "${reportBucket}"
+      }
+    },
+    "destination": {
+      "table": {
+        "datasetId": "${datasetId}"
+      },
+      "schemaSource": "${targetTable}",
+      "tableSchema": {
+        "timePartitioning": {
+          "type": "DAY",
+          "expirationMs": "5184000000"
+        }
+      }
+    },
+    "options": {
+      "sourceFormat": "NEWLINE_DELIMITED_JSON",
+      "writeDisposition": "WRITE_TRUNCATE",
+      "autodetect": false,
+      "ignoreUnknownValues": true
+    }
+  },
+  "google_ads_report": {
+    "type": "report",
+    "source": {
+      "target": "ADS",
+      "config": {
+        "snakeCase": true,
+        "loginCustomerId": "${loginCustomerId}",
+        "customerId": "${customerId}",
+        "developerToken": "${developerToken}"
+      }
+    },
+    "destination": {
+      "bucket": "${reportBucket}",
+      "name": "reports/${partitionDay}/reports_${taskConfigId}/${customerId}.ndjson"
+    },
+    "errorOptions": {
+      "ignoreError": true
+    }
+  }
+}

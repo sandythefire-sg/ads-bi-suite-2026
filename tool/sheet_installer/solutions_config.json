@@ -1,0 +1,11 @@
+{
+  "oec": {
+    "source": "./src/oec",
+    "env": {
+      "prod": {
+        "scriptId": "13Nnji-Fdx61PhZsFcu_RCfIdoi6JwReckr5FVb0-yMIngdzzfdhRFrBF",
+        "parentId": "1sQ1cPGZau5iKjugtIWsoIIOeGdI8BT1FFShxw05kntI"
+      }
+    }
+  }
+}
